@@ -56,7 +56,7 @@ MonoBehaviour:
     bound: {fileID: 8593959831738026791}
   - name: "\uC55E\uC5D0 \uC7A5\uBCBD"
     target: {fileID: 6361898935426283910}
-    y: -14
+    y: -20
     bound: {fileID: 6361898935426283910}
 --- !u!1 &5836188105202759672
 GameObject:
@@ -373,7 +373,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1126049299793434207, guid: 451723365da15124f9e98fb586214626, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -14
+      value: -20
       objectReference: {fileID: 0}
     - target: {fileID: 1126049299793434207, guid: 451723365da15124f9e98fb586214626, type: 3}
       propertyPath: m_LocalPosition.z
