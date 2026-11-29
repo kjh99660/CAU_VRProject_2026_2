@@ -366,7 +366,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 04fad45b73d249bd9fbee62d9a2b71d5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1108,6 +1108,10 @@ MonoBehaviour:
   gameOverFadeTime: 0.7
   hapticAmplitude: 0.6
   hapticDuration: 0.2
+  wallWarningSeconds: 3
+  wallWarningAngle: 22
+  wallWarningSize: 0.12
+  wallWarningFade: 0.3
 --- !u!114 &694319300
 MonoBehaviour:
   m_ObjectHideFlags: 0
