@@ -16,6 +16,11 @@ namespace VRWebSwing
         [Tooltip("Seconds over which the view darkens at game over.")] [Min(0)] public float gameOverFadeTime = 0.7f;
         [Tooltip("Controller vibration strength on death, 0..1. 0 = off.")] [Range(0, 1)] public float hapticAmplitude = 0.6f;
         [Tooltip("Controller vibration length in seconds.")] [Min(0)] public float hapticDuration = 0.2f;
+        [Header("Back wall warning (endless only)")]
+        [Tooltip("Seconds the red warning sign stays at the bottom of the view after the chasing wall appears. 0 = off.")] [Min(0)] public float wallWarningSeconds = 3;
+        [Tooltip("Degrees below the view centre (6 o'clock) where the sign sits. Head-locked.")] [Range(5, 45)] public float wallWarningAngle = 22;
+        [Tooltip("Triangle side length in meters at 1 m from the eyes.")] [Min(0.02f)] public float wallWarningSize = 0.12f;
+        [Tooltip("Seconds of fade in and out. A smooth rise and fall; no blinking, which is uncomfortable in VR.")] [Min(0)] public float wallWarningFade = 0.3f;
         string distanceLabel, bestLabel, livesLabel;
         GUIStyle distanceStyle, bestStyle;
         float nextRefresh;
@@ -27,6 +32,13 @@ namespace VRWebSwing
         int seenDeathVersion, seenRunVersion = -1;
         bool noticePending;
         float noticeStart = float.NegativeInfinity;
+        Transform wallWarning;
+        Material wallWarningMaterial;
+        TextMesh wallWarningMark;
+        float wallWarningStart = float.NegativeInfinity;
+        void OnEnable() { if (course.endlessCity) course.endlessCity.BackWallSpawned += ShowWallWarning; }
+        void OnDisable() { if (course.endlessCity) course.endlessCity.BackWallSpawned -= ShowWallWarning; }
+        void ShowWallWarning() => wallWarningStart = Time.unscaledTime;
         void Awake()
         {
             comfort = motor.GetComponent<SwingComfort>();
@@ -54,11 +66,57 @@ namespace VRWebSwing
                 fade.sharedMaterial = fadeMaterial;
                 fade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; fade.receiveShadows = false;
                 fade.enabled = false;
+                CreateWallWarning(shader);
             }
             else Debug.LogWarning("SwingHud: VRWebSwing/ScreenFade shader missing; revive and game-over fades are disabled.", this);
             Font font = distanceText && distanceText.font ? distanceText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             notice = CreatePanelText("Life Notice", font, 0.035f);
             gameOver = CreatePanelText("Game Over Panel", font, 0.035f);
+            if (wallWarning)
+            {
+                // White "!" over the triangle's centroid, drawn after it (same queue as the panel text).
+                wallWarningMark = new GameObject("Mark").AddComponent<TextMesh>();
+                wallWarningMark.transform.SetParent(wallWarning, false);
+                wallWarningMark.transform.localPosition = new Vector3(0, -0.02f, 0);
+                wallWarningMark.font = font; wallWarningMark.fontSize = 64; wallWarningMark.fontStyle = FontStyle.Bold;
+                wallWarningMark.characterSize = 0.075f; wallWarningMark.text = "!";
+                wallWarningMark.anchor = TextAnchor.MiddleCenter; wallWarningMark.alignment = TextAlignment.Center;
+                wallWarningMark.GetComponent<MeshRenderer>().sharedMaterial = new Material(font.material) { renderQueue = 4010 };
+            }
+        }
+        // Head-locked so it stays at 6 o'clock wherever the player looks. Unit-size mesh, scaled by wallWarningSize.
+        void CreateWallWarning(Shader shader)
+        {
+            var mesh = new Mesh { name = "Warning Triangle" };
+            const float h = 0.8660254f; // equilateral, side 1, centroid at the origin
+            mesh.vertices = new[] { new Vector3(0, h * 2 / 3, 0), new Vector3(0.5f, -h / 3, 0), new Vector3(-0.5f, -h / 3, 0) };
+            mesh.triangles = new[] { 0, 1, 2 };
+            var go = new GameObject("Back Wall Warning");
+            wallWarning = go.transform;
+            wallWarning.SetParent(input.head, false);
+            Vector3 direction = Quaternion.Euler(wallWarningAngle, 0, 0) * Vector3.forward;
+            wallWarning.localPosition = direction;
+            wallWarning.localRotation = Quaternion.LookRotation(direction); // faces the eyes
+            wallWarning.localScale = Vector3.one * wallWarningSize;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            wallWarningMaterial = new Material(shader) { renderQueue = 4005 }; // over the view fade, under the "!"
+            renderer.sharedMaterial = wallWarningMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; renderer.receiveShadows = false;
+            go.SetActive(false);
+        }
+        void UpdateWallWarning(float now)
+        {
+            if (!wallWarning) return;
+            float shown = now - wallWarningStart;
+            var wall = course.endlessCity.BackWall;
+            // A death or restart removes the wall; drop the warning with it.
+            bool visible = shown >= 0 && shown < wallWarningSeconds && wall && wall.Running && course.Life == LifeState.Alive;
+            wallWarning.gameObject.SetActive(visible);
+            if (!visible) return;
+            float alpha = wallWarningFade > 0 ? Mathf.Clamp01(Mathf.Min(shown, wallWarningSeconds - shown) / wallWarningFade) : 1;
+            wallWarningMaterial.SetColor(FadeColorId, new Color(0.9f, 0.05f, 0.05f, 0.9f * alpha));
+            if (wallWarningMark) wallWarningMark.color = new Color(1, 1, 1, alpha);
         }
         TextMesh CreatePanelText(string name, Font font, float size)
         {
@@ -82,7 +140,7 @@ namespace VRWebSwing
         }
         void Update()
         {
-            if (course.IsEndless) UpdateLives();
+            if (course.IsEndless) { UpdateLives(); UpdateWallWarning(Time.unscaledTime); }
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
             if (distanceText) distanceText.gameObject.SetActive(course.IsEndless && input.IsVR);
@@ -160,6 +218,9 @@ namespace VRWebSwing
         void OnDestroy()
         {
             if (fadeMaterial) Destroy(fadeMaterial);
+            if (wallWarningMaterial) Destroy(wallWarningMaterial);
+            if (wallWarning) Destroy(wallWarning.GetComponent<MeshFilter>().sharedMesh);
+            if (wallWarningMark) Destroy(wallWarningMark.GetComponent<MeshRenderer>().sharedMaterial);
             if (notice) Destroy(notice.GetComponent<MeshRenderer>().sharedMaterial);
             if (gameOver) Destroy(gameOver.GetComponent<MeshRenderer>().sharedMaterial);
         }
