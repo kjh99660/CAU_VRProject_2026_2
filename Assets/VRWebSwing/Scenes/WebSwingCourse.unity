@@ -1225,6 +1225,63 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 711059167}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &731500100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 731500101}
+  - component: {fileID: 731500102}
+  m_Layer: 0
+  m_Name: Sound Manager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &731500101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731500100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &731500102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731500100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aff44725ae7a4d30a95ad4b6cd05b867, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRWebSwing::VRWebSwing.SwingSoundManager
+  motor: {fileID: 694319295}
+  rope: {fileID: 694319296}
+  windClip: {fileID: 0}
+  windMinSpeed: 10
+  windMaxSpeed: 35
+  windMaxVolume: 0.6
+  windPitch: {x: 0.8, y: 1.4}
+  windCutoff: {x: 500, y: 7000}
+  windResponse: 0.2
+  attachClip: {fileID: 0}
+  attachVolume: 0.8
+  attachPan: 0.35
+  attachPitchJitter: 0.08
 --- !u!1001 &819634472
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1654,6 +1711,7 @@ MonoBehaviour:
     spaceBefore: 0
     spaceAfter: 0
     repeatCount: 1
+  leadingCitySegments: 10
   citySegmentsBetweenGimmicks: 2
   randomSeed: 0
   gimmickPrewarmCount: 2
@@ -1662,6 +1720,7 @@ MonoBehaviour:
   backWallReviveDistance: 20
   revivePlatformSource: {fileID: 0}
   reviveGimmickMargin: 6
+  reviveHeightOffset: 0
 --- !u!4 &1095294136
 Transform:
   m_ObjectHideFlags: 0
@@ -3631,3 +3690,4 @@ SceneRoots:
   - {fileID: 949129258}
   - {fileID: 1423821130}
   - {fileID: 1095294136}
+  - {fileID: 731500101}
