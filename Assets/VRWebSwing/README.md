@@ -46,6 +46,21 @@
 
 검증: `dotnet build`로 Editor 어셈블리 컴파일만 확인했다. Unity 에디터에서의 표시는 미검증이다.
 
+## 테스트 피드백 반영 (2026-11-29)
+
+- **부활 발판 높이**: `Endless City > Revive Height Offset`(m). 시작 발판보다 이만큼 위에 부활 발판과 플레이어를 놓는다. Scene 뷰에서 시작 발판 위에 초록 박스로 부활 발판 위치를 그리고 `Revive platform top Y …(feet Y …)` 라벨로 실제 높이를 표시한다.
+- **맵 끝 좌표 표시**: `Endless City` 기즈모가 낙사 높이(`failHeight`)에 검은 반투명 바닥을, 그 위로 도시 구간이 차지할 수 있는 전체 범위를 주황 박스로 그린다. 라벨에 X 범위(첫 풀 구간의 렌더러 경계), Z 범위, 원점 이동 지점(플레이어 Z 최대 = `rebaseDistance`)을 표시한다. 원점 이동 때 씬에 고정 배치한 오브젝트는 움직이지 않고 플레이어 Z는 `rebaseDistance`를 넘지 않으므로, 안개 바닥·양옆 벽은 이 박스를 덮도록 고정 배치하면 된다. 안개 바닥에는 콜라이더를 두지 않는다(밟으면 낙사 판정 전에 서게 됨).
+- **초반 기믹 없는 구간**: `Endless City > Leading City Segments`. 첫 기믹 전까지 도시 구간만 이만큼 나온다. 이후 기믹 사이는 기존 `City Segments Between Gimmicks`. 배치 미리보기에도 그대로 반영된다.
+- **`HeightAdjuster`**(`Scripts/Gimmick/`): 오브젝트 최대 3개를 연결해 부모 기준 Y 위치를 한곳에서 조절한다. 연결하는 순간 현재 Y를 가져오고, 값을 바꾸면 에디터에서 바로 움직인다(Undo 가능). 실행 중 풀에서 다시 켜질 때도 다시 적용한다. ⋮ 메뉴 **현재 Y 값 가져오기**.
+- **`SwingSoundManager`**: 메인 씬 루트 `Sound Manager`에 배치(motor·rope 연결). 둘 다 2D(양쪽 귀) 소리다.
+  - 바람: 속도 `Wind Min Speed`(10 m/s, 지상 이동 8 m/s보다 위)부터 `Wind Max Speed`(35 m/s = 최대 속도)까지 볼륨·피치가 오르고 로우패스 컷오프가 열려 "슈우웅" 하고 밝아진다. 일시정지(사망·부활) 중에는 잦아든다.
+  - 줄 연결: 연결 성공(`WebRope.SuccessfulShots` 증가) 때 짧은 "촥" 한 번. 쏜 손 쪽 귀로 살짝 치우치고 피치를 조금씩 흔든다.
+  - 클립 칸이 비어 있으면 시작할 때 절차적으로 만든 노이즈 클립을 쓴다. 실제 효과음 파일을 `Wind Clip`/`Attach Clip`에 넣으면 그것을 쓴다.
+- **안개 바닥 머티리얼**: `Art/Fog/FogFloor.mat`(셰이더 `VRWebSwing/FogFloor`). 텍스처 없이 월드 XZ 노이즈로 회색 구름이 천천히 흘러가는 반투명 Unlit 머티리얼이다. 월드 좌표 기준이라 큐브 크기를 바꿔도 무늬가 늘어나지 않는다. 멀수록 균일한 연무가 되어 바닥 끝이 안 보이고, 눈 앞 몇 m에서는 옅어져 빠질 때 판이 보이지 않는다. `FogVolume` 컴포넌트를 큐브에 붙이면 메시가 같은 상자 안을 채우는 수평 판 여러 장(기본 6장)으로 바뀐다. 아래층은 빽빽하고 위층은 옅어져, 건물 아래가 위에서부터 서서히 묻히는 두께 있는 안개가 된다(깊이 텍스처 불필요). 큐브의 Position/Scale이 그대로 안개 상자이고 Scale Y가 두께다. 판 수만큼 반투명 겹침(overdraw)이 생기므로 Quest 성능은 실기에서 확인해야 한다.
+- **추격 벽 경고 표시**: 벽이 나타나면(`EndlessCity.BackWallSpawned`) 시야 아래쪽(6시 방향)에 붉은 삼각형 + 흰 `!`를 머리 고정으로 띄운다. `SwingHud > Back Wall Warning`에서 표시 시간(3초)·각도(시선 아래 22°)·크기·페이드를 조절한다. 깜빡임 없이 부드럽게 나타났다 사라지고(VR 멀미 배려, `DangerVignette`와 같은 방식), 사망·재시작으로 벽이 사라지면 같이 꺼진다. 오브젝트·머티리얼은 실행 시 만들어서 씬 변경은 없다.
+
+검증: `dotnet build`로 런타임 어셈블리 컴파일만 확인했다. Unity 에디터·Play·HMD 소리 확인은 미검증이다.
+
 ## 이미지 스카이박스 (2026-10-30)
 
 `Art/Skybox/SKYBOX.jpg`는 제공된 원본 JPG를 바이트 변경 없이 복사한 파일이다. `CloudSkybox.mat`와 URP `ImageSkybox.shader`를 만들어 기본 씬의 RenderSettings.skybox에 연결했다. 카메라 Clear Flags는 Skybox를 사용하고 기존 조명·이동·충돌 설정은 유지했다. 새로 만든 씬에는 **VR Web Swing > Apply Image Skybox**로 적용할 수 있다.

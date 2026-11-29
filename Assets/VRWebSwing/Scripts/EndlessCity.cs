@@ -30,7 +30,8 @@ namespace VRWebSwing
         public Transform[] segments;
         [Header("Gimmicks")]
         [Tooltip("Gimmick prefabs. Each appears once in this order, then they repeat at random. Empty list = city segments only.")] public EndlessGimmick[] gimmicks;
-        [Tooltip("City segments placed before each gimmick, including before the first one.")] [Range(1, 8)] public int citySegmentsBetweenGimmicks = 1;
+        [Tooltip("Gimmick-free city segments at the start of a run, before the first gimmick.")] [Range(1, 32)] public int leadingCitySegments = 1;
+        [Tooltip("City segments placed between gimmicks (after the leading ones).")] [Range(1, 8)] public int citySegmentsBetweenGimmicks = 1;
         [Tooltip("Random order seed. 0 = a new order on every run.")] public int randomSeed;
         [Tooltip("Inactive instances created per gimmick at start. The pool grows only if more are visible at once.")] [Range(1, 8)] public int gimmickPrewarmCount = 2;
         [Header("Chasing back wall")]
@@ -40,6 +41,7 @@ namespace VRWebSwing
         [Header("Revive platform")]
         [Tooltip("Platform copied once for revives. Empty = the 'Start Platform' child of Start Area.")] public Transform revivePlatformSource;
         [Tooltip("Meters before a gimmick's slot where the platform goes after a laser death (half the platform size keeps it off the gimmick).")] [Min(0)] public float reviveGimmickMargin = 6;
+        [Tooltip("Meters the revive platform and the revived player sit above the start platform. The Scene view shows the result.")] public float reviveHeightOffset;
         public Transform RevivePlatform { get; private set; }
         public BackWall BackWall { get; private set; }
         /// <summary>Raised once per run when the chasing wall appears.</summary>
@@ -141,10 +143,10 @@ namespace VRWebSwing
             if (hazard && TryGimmickRunStart(hazard, out double runStart)) z = LocalZ(runStart) - reviveGimmickMargin;
             if (RevivePlatform)
             {
-                RevivePlatform.position = new Vector3(revivePlatformX, revivePlatformY, z);
+                RevivePlatform.position = new Vector3(revivePlatformX, revivePlatformY + reviveHeightOffset, z);
                 RevivePlatform.gameObject.SetActive(true);
             }
-            return new Vector3(startFeet.x, startFeet.y, z);
+            return new Vector3(startFeet.x, startFeet.y + reviveHeightOffset, z);
         }
         /// <summary>Keeps a running wall at least backWallReviveDistance behind the revive point.</summary>
         public void PushBackWallBehind(float z)
@@ -323,7 +325,8 @@ namespace VRWebSwing
                 if (repeatRemaining == 0 && finalOrderedGroup) { lastOrderedSlot = slots.Count; finalOrderedGroup = false; }
                 return lastGimmick;
             }
-            if (validGimmicks.Length == 0 || citiesSinceGimmick < citySegmentsBetweenGimmicks) { ++citiesSinceGimmick; return -1; }
+            int cities = lastGimmick < 0 ? leadingCitySegments : citySegmentsBetweenGimmicks;
+            if (validGimmicks.Length == 0 || citiesSinceGimmick < cities) { ++citiesSinceGimmick; return -1; }
             citiesSinceGimmick = 0;
             int kind;
             if (orderedCursor < validGimmicks.Length)
@@ -349,5 +352,60 @@ namespace VRWebSwing
             var rope = course.motor.rope;
             return rope.Attached && rope.AnchorSurface && (rope.AnchorSurface == root || rope.AnchorSurface.IsChildOf(root));
         }
+#if UNITY_EDITOR
+        // Scene view only: the revive platform height, and the full volume the corridor can ever occupy, so the kill-floor
+        // fog and side walls can be sized. Static scene objects never rebase, and the player's Z stays below rebaseDistance,
+        // so a fixed floor covering this box is enough.
+        void OnDrawGizmos()
+        {
+            if (!course || !course.start || !startArea) return;
+            float startZ = course.start.position.z;
+            Transform source = revivePlatformSource ? revivePlatformSource : startArea.Find("Start Platform");
+            if (source && TryRendererBounds(source, out Bounds platform))
+            {
+                Vector3 up = Vector3.up * reviveHeightOffset;
+                Gizmos.color = new Color(0.2f, 1f, 0.4f, 0.25f);
+                Gizmos.DrawCube(platform.center + up, platform.size);
+                Gizmos.color = new Color(0.2f, 1f, 0.4f, 1f);
+                Gizmos.DrawWireCube(platform.center + up, platform.size);
+                Gizmos.DrawLine(platform.center, platform.center + up);
+                UnityEditor.Handles.Label(new Vector3(platform.center.x, platform.max.y + reviveHeightOffset + 1.5f, platform.center.z),
+                    $"Revive platform top Y {platform.max.y + reviveHeightOffset:0.##}  (feet Y {course.start.position.y + reviveHeightOffset:0.##}, offset {reviveHeightOffset:+0.##;-0.##;0})");
+            }
+            float xMin = -segmentLength / 2, xMax = segmentLength / 2, top = 30;
+            if (segments != null)
+                foreach (Transform segment in segments)
+                    if (segment && TryRendererBounds(segment, out Bounds city)) { xMin = city.min.x; xMax = city.max.x; top = city.max.y; break; }
+            float bottom = course.motor && course.motor.settings ? course.motor.settings.failHeight : 0;
+            int pool = segments != null && segments.Length >= 4 ? segments.Length : poolSize;
+            int behind = Mathf.Clamp(segmentsBehind, 0, pool - 3);
+            float playerMax = Mathf.Max(48, rebaseDistance);
+            float zBack = Mathf.Min(startZ, 0) - Mathf.Max(1, behind) * segmentLength;
+            float zFront = playerMax + (pool - 1 - behind) * segmentLength;
+            var floorCenter = new Vector3((xMin + xMax) / 2, bottom, (zBack + zFront) / 2);
+            var floorSize = new Vector3(xMax - xMin, 0.05f, zFront - zBack);
+            Gizmos.color = new Color(0, 0, 0, 0.35f);
+            Gizmos.DrawCube(floorCenter, floorSize);
+            Gizmos.color = new Color(1f, 0.6f, 0f, 1f);
+            Gizmos.DrawWireCube(new Vector3(floorCenter.x, (bottom + top) / 2, floorCenter.z), new Vector3(floorSize.x, top - bottom, floorSize.z));
+            Gizmos.DrawLine(new Vector3(xMin, bottom, playerMax), new Vector3(xMax, bottom, playerMax));
+            var style = UnityEditor.EditorStyles.whiteLargeLabel;
+            UnityEditor.Handles.Label(new Vector3(xMax, bottom + 2, startZ),
+                $"Fail height Y {bottom:0.##}\nCorridor X {xMin:0.#} ~ {xMax:0.#}, top Y {top:0.#}\nZ {zBack:0.#} ~ {zFront:0.#}", style);
+            UnityEditor.Handles.Label(new Vector3(xMax, bottom + 2, playerMax), $"Player Z max {playerMax:0.#} (world rebases here)", style);
+            UnityEditor.Handles.Label(new Vector3(xMax, bottom + 2, zFront), $"Corridor end Z {zFront:0.#}", style);
+        }
+        static bool TryRendererBounds(Transform root, out Bounds bounds)
+        {
+            bounds = default;
+            bool found = false;
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>())
+            {
+                if (renderer.bounds.size == Vector3.zero) continue;
+                if (found) bounds.Encapsulate(renderer.bounds); else { bounds = renderer.bounds; found = true; }
+            }
+            return found;
+        }
+#endif
     }
 }
