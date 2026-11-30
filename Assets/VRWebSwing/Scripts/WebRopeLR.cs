@@ -1,17 +1,10 @@
 using UnityEngine;
-using UnityEngine.InputSystem.HID;
 
 namespace VRWebSwing
 {
     [DefaultExecutionOrder(200)]
     public sealed class WebRopeLR : MonoBehaviour
     {
-        /// <summary>
-        /// aim mode를 위한 코드. 왼쪽, 오른쪽 aim이 구분되지 않는 점에 의해 만들어짐.
-        /// Transform :: aimMarkerL, aimMarkerR : aimmarker로 사용될 컴포넌트
-        /// Bool :: aimMode : 두손 aim 환경을 가정할것인지 확인.
-        /// </summary>
-        bool aimMode = false;
         public Transform aimMarkerL, aimMarkerR;
 
 
@@ -47,12 +40,10 @@ namespace VRWebSwing
                 attachMask = 1 << 8;
         }
 
-        public bool FindAnchor(Ray ray, out RaycastHit hit)
-        {
-            return Physics.Raycast(ray, out hit, settings.maxAttachDistance, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore) && ((1 << hit.collider.gameObject.layer) & attachMask.value) != 0
-                && Vector3.Distance(transform.position + Vector3.up * settings.pivotHeight, hit.point) <= settings.maxRopeLength;
-        }
+        readonly WebAimQuery aimQuery = new WebAimQuery();
+        public bool FindAnchor(Ray ray, out RaycastHit hit) => aimQuery.Find(ray,
+            transform.position + Vector3.up * settings.pivotHeight, settings, attachMask.value, out hit);
+
 
         /// <summary>
         /// Try attach의 LR버전. LR, 마커 비활성화를 제외하면 다른 부분은 없음.
@@ -60,10 +51,8 @@ namespace VRWebSwing
         /// </summary>
         public bool TryAttach(Ray ray, SwingHand hand, Vector3 pivot)
         {
-            if (!FindAnchor(ray, out RaycastHit hit)) { ++FailedShots; Status = "Miss (previous web preserved)"; return false; }
+            if (!aimQuery.Find(ray, pivot, settings, attachMask.value, out RaycastHit hit)) { ++FailedShots; Status = "Miss (previous web preserved)"; return false; }
             float distance = Vector3.Distance(pivot, hit.point);
-            if (distance < settings.minRopeLength || distance > settings.maxAttachDistance || distance > settings.maxRopeLength)
-            { ++FailedShots; Status = "Anchor too close / far"; return false; }
             Anchor = hit.point; Length = distance; Owner = hand; Attached = true;
             AnchorSurface = hit.collider.transform;
             PlanFloorReel(pivot, hit.normal);
@@ -110,30 +99,42 @@ namespace VRWebSwing
         public void ShiftOrigin(Vector3 offset)
         {
             if (Attached) Anchor -= offset;
+            previewStateL = previewStateR = default;
             if (aimMarkerL) aimMarkerL.position -= offset;
             if (aimMarkerR) aimMarkerR.position -= offset;
         }
+        WebAimQuery.PreviewState previewStateL, previewStateR;
+        RaycastHit previewL, previewR;
         void LateUpdate()
         {
-            RaycastHit hitL = default;
-            RaycastHit hitR = default;
-
-            line.enabled = Attached;
-            if (Attached) { line.SetPosition(0, input.Hand(Owner).position); line.SetPosition(1, Anchor); }
-            
-            if (Attached == true && Owner == SwingHand.Left) aimMarkerL.GetComponent<MeshRenderer>().enabled = false;
-            CanAttachL = FindAnchor(input.Aim(SwingHand.Left), out hitL);
-
-            if (Attached == true && Owner == SwingHand.Right) aimMarkerR.GetComponent<MeshRenderer>().enabled = false;
-            CanAttachR = FindAnchor(input.Aim(SwingHand.Right), out hitR);
+            if (line)
+            {
+                line.enabled = Attached;
+                if (Attached) { line.SetPosition(0, input.Hand(Owner).position); line.SetPosition(1, Anchor); }
+            }
+            Vector3 pivot = transform.position + Vector3.up * settings.pivotHeight;
+            CanAttachL = aimQuery.FindPreview(input.Aim(SwingHand.Left), pivot, settings, attachMask.value,
+                Time.unscaledTime, ref previewStateL, out previewL);
+            if (!input.IsVR) { CanAttachR = CanAttachL; previewR = previewL; }
+            else CanAttachR = aimQuery.FindPreview(input.Aim(SwingHand.Right), pivot, settings, attachMask.value,
+                Time.unscaledTime, ref previewStateR, out previewR);
             CanAttach = CanAttachL || CanAttachR;
-
-            aimMarkerL.gameObject.SetActive(CanAttachL);
-            aimMarkerR.gameObject.SetActive(CanAttachR);
-            if (CanAttachL) aimMarkerL.position = hitL.point + hitL.normal * 0.04f;
-            if (CanAttachR) aimMarkerR.position = hitR.point + hitR.normal * 0.04f;
+            UpdateMarker(aimMarkerL, CanAttachL && !(Attached && Owner == SwingHand.Left), previewL);
+            UpdateMarker(aimMarkerR, CanAttachR && !(Attached && Owner == SwingHand.Right), previewR);
         }
-        void OnDisable() { Detach("Disabled"); if (line) line.enabled = false; }
+        static void UpdateMarker(Transform marker, bool visible, RaycastHit hit)
+        {
+            if (!marker) return;
+            marker.gameObject.SetActive(visible);
+            if (visible) marker.position = hit.point + hit.normal * 0.04f;
+        }
+        void OnDisable()
+        {
+            Detach("Disabled"); if (line) line.enabled = false;
+            if (aimMarkerL) aimMarkerL.gameObject.SetActive(false);
+            if (aimMarkerR) aimMarkerR.gameObject.SetActive(false);
+            CanAttach = CanAttachL = CanAttachR = false; previewStateL = previewStateR = default;
+        }
         void OnDrawGizmosSelected()
         {
             if (!Attached) return;

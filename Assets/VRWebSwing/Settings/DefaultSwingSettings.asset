@@ -21,6 +21,10 @@ MonoBehaviour:
   maxAttachDistance: 40
   maxRopeLength: 40
   minRopeLength: 1
+  aimAssist: 1
+  aimAssistRadius: 0.5
+  aimAssistAngle: 3
+  aimPreviewRate: 15
   autoShortenForFloor: 1
   floorClearance: 0.5
   floorReelSpeed: 3

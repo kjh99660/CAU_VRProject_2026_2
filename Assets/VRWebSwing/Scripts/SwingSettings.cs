@@ -14,6 +14,11 @@ namespace VRWebSwing
         [Tooltip("Maximum ray length in meters.")] [Min(1)] public float maxAttachDistance = 40;
         [Tooltip("Maximum physical rope length in meters at a new connection, measured from the body pivot. Longer shots are rejected without replacing the existing web.")] [Min(1)] public float maxRopeLength = 40;
         [Tooltip("Reject anchors closer than this distance in meters to the body pivot.")] [Min(0.1f)] public float minRopeLength = 1;
+        [Header("Web aim assist")]
+        [Tooltip("Try a small sphere sweep only when the center ray misses an attachable surface. Preview and firing share this query.")] public bool aimAssist = true;
+        [Tooltip("Maximum lateral aim correction in meters. Zero disables the sweep. Walls still block the corrected shot.")] [Range(0, 1)] public float aimAssistRadius = 0.5f;
+        [Tooltip("Maximum correction angle in degrees; prevents snapping to nearby surfaces far outside the crosshair.")] [Range(0, 10)] public float aimAssistAngle = 3;
+        [Tooltip("Assisted preview searches per second, per hand. Center rays and cached-candidate validity update every rendered frame; firing always performs a fresh query.")] [Range(5, 30)] public float aimPreviewRate = 15;
         [Header("One-shot floor clearance reel")]
         [Tooltip("At each successful connection, sample the floor once and reel towards a circle-bottom clearance target. Applies equally in A/B/C modes.")] public bool autoShortenForFloor = true;
         [Tooltip("Foot clearance above sampled floor at the lowest point of a full swing circle, in meters.")] [Min(0)] public float floorClearance = 0.5f;

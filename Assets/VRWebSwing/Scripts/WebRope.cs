@@ -7,7 +7,6 @@ namespace VRWebSwing
     {
         public Transform aimMarkerL, aimMarkerR, aimMarker;
         public LineRenderer LaserL, LaserR;
-        // 좌우변수
 
         public SwingSettings settings;
         public SwingInput input;
@@ -28,7 +27,6 @@ namespace VRWebSwing
         
         public bool CanAttachL { get; private set; }
         public bool CanAttachR { get; private set; }
-        // 좌우변수
 
         public bool CanAttach { get; private set; }
         public int StateVersion { get; private set; }
@@ -43,18 +41,14 @@ namespace VRWebSwing
                 attachMask = 1 << 8;
         }
 
-        public bool FindAnchor(Ray ray, out RaycastHit hit)
-        {
-            return Physics.Raycast(ray, out hit, settings.maxAttachDistance, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore) && ((1 << hit.collider.gameObject.layer) & attachMask.value) != 0
-                && Vector3.Distance(transform.position + Vector3.up * settings.pivotHeight, hit.point) <= settings.maxRopeLength;
-        }
+        readonly WebAimQuery aimQuery = new WebAimQuery();
+        public bool FindAnchor(Ray ray, out RaycastHit hit) => aimQuery.Find(ray,
+            transform.position + Vector3.up * settings.pivotHeight, settings, attachMask.value, out hit);
+
         public bool TryAttach(Ray ray, SwingHand hand, Vector3 pivot)
         {
-            if (!FindAnchor(ray, out RaycastHit hit)) { ++FailedShots; Status = "Miss (previous web preserved)"; return false; }
+            if (!aimQuery.Find(ray, pivot, settings, attachMask.value, out RaycastHit hit)) { ++FailedShots; Status = "Miss (previous web preserved)"; return false; }
             float distance = Vector3.Distance(pivot, hit.point);
-            if (distance < settings.minRopeLength || distance > settings.maxAttachDistance || distance > settings.maxRopeLength)
-            { ++FailedShots; Status = "Anchor too close / far"; return false; }
             Anchor = hit.point; Length = distance; Owner = hand; Attached = true;
             AnchorSurface = hit.collider.transform;
             PlanFloorReel(pivot, hit.normal);
@@ -78,8 +72,6 @@ namespace VRWebSwing
             FloorClearanceLimited = allowed < settings.minRopeLength;
             TargetLength = RopeMath.FloorLimitedLength(Length, Anchor.y, SampledFloorY,
                 settings.pivotHeight, settings.floorClearance, settings.minRopeLength);
-
-
         }
         void SampleFloor(Vector3 column)
         {
@@ -103,39 +95,50 @@ namespace VRWebSwing
         public void ShiftOrigin(Vector3 offset)
         {
             if (Attached) Anchor -= offset;
-            //if (aimMarker) aimMarker.position -= offset;
+            previewStateL = previewStateR = default;
             if (aimMarkerL) aimMarkerL.position -= offset;
             if (aimMarkerR) aimMarkerR.position -= offset;
         }
+        WebAimQuery.PreviewState previewStateL, previewStateR;
+        RaycastHit previewL, previewR;
         void LateUpdate()
         {
-            //line.enabled = Attached;
-            //if (Attached) { line.SetPosition(0, input.Hand(Owner).position); line.SetPosition(1, Anchor); }
-            ////CanAttach = FindAnchor(input.Aim(input.PreviewHand), out RaycastHit hit);
-            //aimMarker.gameObject.SetActive(CanAttach);
-            //if (CanAttach) aimMarker.position = hit.point + hit.normal * 0.04f;
-
-            RaycastHit hitL = default;
-            RaycastHit hitR = default;
-
-            line.enabled = Attached;
-            if (Attached) { line.SetPosition(0, input.Hand(Owner).position); line.SetPosition(1, Anchor); }
-
-            if (Attached == true && Owner == SwingHand.Left) { aimMarkerL.GetComponent<MeshRenderer>().enabled = false; LaserL.enabled = false; }
-            else { aimMarkerL.GetComponent<MeshRenderer>().enabled = true; LaserL.enabled = true; }
-            CanAttachL = FindAnchor(input.Aim(SwingHand.Left), out hitL);
-
-            if (Attached == true && Owner == SwingHand.Right) { aimMarkerR.GetComponent<MeshRenderer>().enabled = false; LaserR.enabled = false; }
-            else { aimMarkerR.GetComponent<MeshRenderer>().enabled = true; LaserR.enabled = true; }
-            CanAttachR = FindAnchor(input.Aim(SwingHand.Right), out hitR);
+            if (line)
+            {
+                line.enabled = Attached;
+                if (Attached) { line.SetPosition(0, input.Hand(Owner).position); line.SetPosition(1, Anchor); }
+            }
+            Vector3 pivot = transform.position + Vector3.up * settings.pivotHeight;
+            CanAttachL = aimQuery.FindPreview(input.Aim(SwingHand.Left), pivot, settings, attachMask.value,
+                Time.unscaledTime, ref previewStateL, out previewL);
+            if (!input.IsVR) { CanAttachR = CanAttachL; previewR = previewL; }
+            else CanAttachR = aimQuery.FindPreview(input.Aim(SwingHand.Right), pivot, settings, attachMask.value,
+                Time.unscaledTime, ref previewStateR, out previewR);
             CanAttach = CanAttachL || CanAttachR;
-
-            aimMarkerL.gameObject.SetActive(CanAttachL);
-            aimMarkerR.gameObject.SetActive(CanAttachR);
-            if (CanAttachL) aimMarkerL.position = hitL.point + hitL.normal * 0.04f;
-            if (CanAttachR) aimMarkerR.position = hitR.point + hitR.normal * 0.04f;
+            UpdateMarker(aimMarkerL, CanAttachL && !(Attached && Owner == SwingHand.Left), previewL);
+            UpdateMarker(aimMarkerR, CanAttachR && !(Attached && Owner == SwingHand.Right), previewR);
+            // Older generated validation scenes have a single marker instead of the two hand markers.
+            if (!aimMarkerL && !aimMarkerR)
+                UpdateMarker(aimMarker, input.PreviewHand == SwingHand.Left ? CanAttachL : CanAttachR,
+                    input.PreviewHand == SwingHand.Left ? previewL : previewR);
+            if (LaserL) LaserL.enabled = !(Attached && Owner == SwingHand.Left);
+            if (LaserR) LaserR.enabled = !(Attached && Owner == SwingHand.Right);
         }
-        void OnDisable() { Detach("Disabled"); if (line) line.enabled = false; }
+        static void UpdateMarker(Transform marker, bool visible, RaycastHit hit)
+        {
+            if (!marker) return;
+            marker.gameObject.SetActive(visible);
+            if (visible) marker.position = hit.point + hit.normal * 0.04f;
+        }
+        void OnDisable()
+        {
+            Detach("Disabled"); if (line) line.enabled = false;
+            if (aimMarkerL) aimMarkerL.gameObject.SetActive(false);
+            if (aimMarkerR) aimMarkerR.gameObject.SetActive(false);
+            if (aimMarker) aimMarker.gameObject.SetActive(false);
+            if (LaserL) LaserL.enabled = false; if (LaserR) LaserR.enabled = false;
+            CanAttach = CanAttachL = CanAttachR = false; previewStateL = previewStateR = default;
+        }
         void OnDrawGizmosSelected()
         {
             if (!Attached) return;

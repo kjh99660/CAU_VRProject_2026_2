@@ -53,8 +53,6 @@ namespace VRWebSwing
         public int VisibleSegmentCount => segments.Length - 1;
         public double LogicalZ(float localZ) => OriginOffset + localZ;
         public double ForwardDistance(float localZ) => LogicalZ(localZ) - initialStartZ;
-        /// <summary>Gimmick list index of the slot, or -1 for a city segment.</summary>
-        public int SlotKind(long index) { EnsureSlots(index); return slots[(int)index].kind; }
 
         struct Slot { public double start; public float length; public int kind; }
         readonly List<Slot> slots = new List<Slot>(64);
