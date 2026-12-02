@@ -1,0 +1,10 @@
+INPUT_01 execute_code 관측 로그 (WebSwingCourse, Play Mode, 엔드리스)
+run1 (실제 P 키 주입)
+  Die(BackWall) -> life=GameOver lives=0 paused=True pos=(0.00,10.74,11.94)
+  P 1회 -> paused=False life=GameOver lives=0 left=25.19
+  클릭 후 -> life=GameOver paused=False pos=(0.00,-156.48,11.94)
+  이후 -> paused=False attached=False status=Miss pos=(0.00,-295.08,11.94) v=(0.00,-35.00,0.00) left=13.73
+run2 / run3 (SwingComfort.TogglePause 직접 호출)
+  before[life=GameOver paused=True] afterP[life=GameOver paused=False]  (x2)
+reviving (reviveFadeTime=1)
+  before[life=Reviving paused=True lives=2] afterP[life=Reviving paused=False]
