@@ -28,6 +28,8 @@ MonoBehaviour:
   autoShortenForFloor: 1
   floorClearance: 0.5
   floorReelSpeed: 3
+  manualReelMinLength: 5
+  manualReelSpeed: 7
   floorProbeDistance: 80
   floorProbeOffset: 0.45
   floorMask:

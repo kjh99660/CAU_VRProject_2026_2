@@ -53,6 +53,11 @@ namespace VRWebSwing
                         }
                         break;
                     case SwingCommandKind.Release: rope.Release(command.hand); break;
+                    case SwingCommandKind.ManualReelStart:
+                        if (!Paused && course.State != CourseState.Complete && !input.IsVR && rope.Attached)
+                            rope.SetManualReelActive(true);
+                        break;
+                    case SwingCommandKind.ManualReelStop: rope.SetManualReelActive(false); break;
                     case SwingCommandKind.Jump:
                         if (!Paused && Grounded) { Velocity = new Vector3(Velocity.x, settings.jumpSpeed, Velocity.z); Grounded = false; }
                         break;
@@ -87,7 +92,7 @@ namespace VRWebSwing
                 if (course.CheckSegment(previous, transform.position)) return;
             }
             Vector3 beforeReel = transform.position;
-            ApplyFloorReel(dt);
+            ApplyReel(dt);
             if (course.CheckSegment(beforeReel, transform.position)) return;
             if (TouchesHazard(PreviousPosition, transform.position, out Transform hazard)) { course.Die(DeathCause.Laser, hazard); return; }
             if (transform.position.y < settings.failHeight) course.Die(DeathCause.Fall);
@@ -119,11 +124,11 @@ namespace VRWebSwing
             laser.OnPlayerHit();
             return true;
         }
-        void ApplyFloorReel(float dt)
+        void ApplyReel(float dt)
         {
             if (!rope.Reeling) return;
             float remaining = Mathf.Max(0, settings.maxCorrection - correctionUsed);
-            float nextLength = RopeMath.ReelLength(rope.Length, rope.TargetLength, settings, dt, remaining);
+            float nextLength = rope.NextReelLength(rope.Length, dt, remaining);
             Vector3 correction = RopeMath.Correction(Pivot, rope.Anchor, nextLength);
             if (correction.magnitude > remaining) return; // defer rather than exceed the normal correction budget
             if (correction.sqrMagnitude > 0)

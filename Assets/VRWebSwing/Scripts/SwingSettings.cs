@@ -23,6 +23,9 @@ namespace VRWebSwing
         [Tooltip("At each successful connection, sample the floor once and reel towards a circle-bottom clearance target. Applies equally in A/B/C modes.")] public bool autoShortenForFloor = true;
         [Tooltip("Foot clearance above sampled floor at the lowest point of a full swing circle, in meters.")] [Min(0)] public float floorClearance = 0.5f;
         [Tooltip("Maximum rope shortening speed in m/s. Does not teleport the player to the target length.")] [Min(0)] public float floorReelSpeed = 3;
+        [Header("Manual rope reeling")]
+        [Tooltip("Minimum rope length while holding G in desktop mode. Initialized to one third of the original 40m maximum rope length.")] [Min(0.1f)] public float manualReelMinLength = 13.333333f;
+        [Tooltip("Maximum manual rope shortening speed in m/s while holding G.")] [Min(0)] public float manualReelSpeed = 3;
         [Tooltip("Maximum downward floor probe distance from the anchor, in meters. At most three rays per successful connection.")] [Min(1)] public float floorProbeDistance = 80;
         [Tooltip("Horizontal offset from an anchor wall for the floor probe, in meters.")] [Min(0.05f)] public float floorProbeOffset = 0.45f;
         [Tooltip("Floor layers; player Ignore Raycast layer is always excluded. Trigger volumes are ignored.")] public LayerMask floorMask = Physics.DefaultRaycastLayers;

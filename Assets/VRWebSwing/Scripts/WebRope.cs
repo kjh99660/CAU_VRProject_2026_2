@@ -21,7 +21,12 @@ namespace VRWebSwing
         public bool HasFloorSample { get; private set; }
         public float SampledFloorY { get; private set; }
         public bool FloorClearanceLimited { get; private set; }
-        public bool Reeling => Attached && settings.autoShortenForFloor && TargetLength < Length - 0.001f;
+        public bool ManualReelActive { get; private set; }
+        public float ManualReelTargetLength => Mathf.Max(settings.minRopeLength,
+            Mathf.Min(settings.maxRopeLength, settings.manualReelMinLength));
+        public bool Reeling => Attached &&
+            ((settings.autoShortenForFloor && TargetLength < Length - 0.001f) ||
+             (ManualReelActive && ManualReelTargetLength < Length - 0.001f));
         public SwingHand Owner { get; private set; }
         public string Status { get; private set; } = "Ready";
         
@@ -49,7 +54,7 @@ namespace VRWebSwing
         {
             if (!aimQuery.Find(ray, pivot, settings, attachMask.value, out RaycastHit hit)) { ++FailedShots; Status = "Miss (previous web preserved)"; return false; }
             float distance = Vector3.Distance(pivot, hit.point);
-            Anchor = hit.point; Length = distance; Owner = hand; Attached = true;
+            Anchor = hit.point; Length = distance; Owner = hand; Attached = true; ManualReelActive = false;
             AnchorSurface = hit.collider.transform;
             PlanFloorReel(pivot, hit.normal);
             ++StateVersion; ++SuccessfulShots; Status = "Attached: " + hand;
@@ -84,13 +89,31 @@ namespace VRWebSwing
             HasFloorSample = true;
         }
         // Called only after the motor's collision-aware correction succeeds.
-        public void CommitReelLength(float length) { Length = Mathf.Clamp(length, TargetLength, Length); }
-        public void StopReeling() { TargetLength = Length; Status = "Floor reel stopped by obstacle"; }
+        public void SetManualReelActive(bool active)
+        {
+            ManualReelActive = active && Attached && Length > ManualReelTargetLength + 0.001f;
+        }
+        public float NextReelLength(float current, float dt, float remainingCorrection)
+        {
+            float next = current;
+            if (settings.autoShortenForFloor && TargetLength < current - 0.001f)
+                next = Mathf.Min(next, RopeMath.ReelLength(current, TargetLength, settings.floorReelSpeed, dt, remainingCorrection));
+            if (ManualReelActive && ManualReelTargetLength < current - 0.001f)
+                next = Mathf.Min(next, RopeMath.ReelLength(current, ManualReelTargetLength, settings.manualReelSpeed, dt, remainingCorrection));
+            return next;
+        }
+        public void CommitReelLength(float length)
+        {
+            float lowerLimit = TargetLength;
+            if (ManualReelActive) lowerLimit = Mathf.Min(lowerLimit, ManualReelTargetLength);
+            Length = Mathf.Clamp(length, lowerLimit, Length);
+        }
+        public void StopReeling() { TargetLength = Length; ManualReelActive = false; Status = "Reel stopped by obstacle"; }
         public void Release(SwingHand hand) { if (Attached && Owner == hand) Detach("Released"); }
         public void Detach(string reason)
         {
             if (Attached) ++StateVersion;
-            Attached = false; AnchorSurface = null; TargetLength = Length; HasFloorSample = FloorClearanceLimited = false; Status = reason;
+            Attached = false; ManualReelActive = false; AnchorSurface = null; TargetLength = Length; HasFloorSample = FloorClearanceLimited = false; Status = reason;
         }
         public void ShiftOrigin(Vector3 offset)
         {

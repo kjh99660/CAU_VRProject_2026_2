@@ -8,7 +8,7 @@ using UnityEngine.XR;
 namespace VRWebSwing
 {
     public enum SwingHand { Left, Right }
-    public enum SwingCommandKind { Attach, Release, Respawn, Restart, Jump, ToggleWeb }
+    public enum SwingCommandKind { Attach, Release, Respawn, Restart, Jump, ToggleWeb, ManualReelStart, ManualReelStop }
     public struct SwingCommand
     {
         public SwingCommandKind kind;
@@ -31,7 +31,8 @@ namespace VRWebSwing
         public Vector2 Move { get; private set; }
         public SwingHand PreviewHand { get; private set; } = SwingHand.Right;
         readonly Queue<SwingCommand> commands = new Queue<SwingCommand>(32);
-        InputAction leftTrigger, rightTrigger, reset, restart, jump, move;
+        InputAction leftTrigger, rightTrigger, reset, restart, jump, move, manualReel;
+        bool manualReelHeld;
         float yaw, pitch;
         public int PendingCount => commands.Count;
         public bool DesktopMenuOpen { get; private set; }
@@ -66,17 +67,19 @@ namespace VRWebSwing
             reset.AddBinding("<Keyboard>/r"); jump.AddBinding("<Keyboard>/space");
             move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+            manualReel = new InputAction("Manual rope reel", InputActionType.Button, "<Keyboard>/g");
             leftTrigger.performed += LeftDown; leftTrigger.canceled += LeftUp;
             rightTrigger.performed += RightDown; rightTrigger.canceled += RightUp;
             reset.performed += ResetPressed; jump.performed += JumpPressed;
             restart.performed += RestartPressed;
+            manualReel.performed += ManualReelDown; manualReel.canceled += ManualReelUp;
             RefreshTrackingMode(false);
         }
         void OnEnable()
         {
             RefreshTrackingMode(false);
             comfortMode.Enable(); pause.Enable(); abort.Enable(); export.Enable();
-            leftTrigger.Enable(); rightTrigger.Enable(); reset.Enable(); restart.Enable(); jump.Enable(); move.Enable();
+            leftTrigger.Enable(); rightTrigger.Enable(); reset.Enable(); restart.Enable(); jump.Enable(); move.Enable(); manualReel.Enable();
         }
         void Start()
         {
@@ -98,8 +101,12 @@ namespace VRWebSwing
         void OnDisable()
         {
             comfortMode.Disable(); pause.Disable(); abort.Disable(); export.Disable();
-            leftTrigger.Disable(); rightTrigger.Disable(); reset.Disable(); restart.Disable(); jump.Disable(); move.Disable();
-            Clear(); ReleaseMouse();
+            bool stopManualReel = manualReelHeld;
+            manualReelHeld = false;
+            leftTrigger.Disable(); rightTrigger.Disable(); reset.Disable(); restart.Disable(); jump.Disable(); move.Disable(); manualReel.Disable();
+            Clear();
+            if (stopManualReel) commands.Enqueue(new SwingCommand { kind = SwingCommandKind.ManualReelStop });
+            ReleaseMouse();
         }
         void OnDestroy()
         {
@@ -110,7 +117,8 @@ namespace VRWebSwing
             rightTrigger.performed -= RightDown; rightTrigger.canceled -= RightUp;
             reset.performed -= ResetPressed; jump.performed -= JumpPressed;
             restart.performed -= RestartPressed;
-            leftTrigger.Dispose(); rightTrigger.Dispose(); reset.Dispose(); restart.Dispose(); jump.Dispose(); move.Dispose();
+            manualReel.performed -= ManualReelDown; manualReel.canceled -= ManualReelUp;
+            leftTrigger.Dispose(); rightTrigger.Dispose(); reset.Dispose(); restart.Dispose(); jump.Dispose(); move.Dispose(); manualReel.Dispose();
         }
         void LeftDown(InputAction.CallbackContext c) => Fire(c, SwingHand.Left);
         void ModePressed(InputAction.CallbackContext c) => ComfortModeRequested?.Invoke();
@@ -123,6 +131,18 @@ namespace VRWebSwing
         void ResetPressed(InputAction.CallbackContext c) => Enqueue(SwingCommandKind.Respawn);
         void RestartPressed(InputAction.CallbackContext c) => Enqueue(SwingCommandKind.Restart);
         void JumpPressed(InputAction.CallbackContext c) => Enqueue(SwingCommandKind.Jump);
+        void ManualReelDown(InputAction.CallbackContext c)
+        {
+            if (IsVR || DesktopMenuOpen || manualReelHeld) return;
+            manualReelHeld = true;
+            commands.Enqueue(new SwingCommand { kind = SwingCommandKind.ManualReelStart });
+        }
+        void ManualReelUp(InputAction.CallbackContext c)
+        {
+            if (!manualReelHeld) return;
+            manualReelHeld = false;
+            commands.Enqueue(new SwingCommand { kind = SwingCommandKind.ManualReelStop });
+        }
         void Fire(InputAction.CallbackContext context, SwingHand hand)
         {
             if (!IsVR && context.control.device is Mouse && DesktopMenuOpen) return;
@@ -143,6 +163,7 @@ namespace VRWebSwing
         public void SetDesktopMenuOpen(bool open)
         {
             DesktopMenuOpen = open && !IsVR;
+            if (DesktopMenuOpen && manualReelHeld) ManualReelUp(default);
             if (IsVR) return;
             if (open) ReleaseMouse(); else CaptureMouse();
         }
@@ -156,7 +177,14 @@ namespace VRWebSwing
             if (commands.Count > 0) { command = commands.Dequeue(); return true; }
             command = default; return false;
         }
-        public void Clear() { commands.Clear(); Move = Vector2.zero; }
+        public void Clear()
+        {
+            bool stopManualReel = manualReelHeld;
+            manualReelHeld = false;
+            commands.Clear();
+            if (stopManualReel) commands.Enqueue(new SwingCommand { kind = SwingCommandKind.ManualReelStop });
+            Move = Vector2.zero;
+        }
         public void ShiftOrigin(Vector3 offset)
         {
             int count = commands.Count;

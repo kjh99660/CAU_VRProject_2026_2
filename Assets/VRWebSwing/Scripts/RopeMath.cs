@@ -14,7 +14,13 @@ namespace VRWebSwing
         public static float ReelLength(float current, float target, SwingSettings settings, float dt, float remainingCorrection)
         {
             if (!settings.autoShortenForFloor || !ComfortMath.IsFinite(dt) || dt <= 0) return current;
-            float step = Mathf.Min(Mathf.Max(0, settings.floorReelSpeed) * dt,
+            return ReelLength(current, target, settings.floorReelSpeed, dt, remainingCorrection);
+        }
+
+        public static float ReelLength(float current, float target, float speed, float dt, float remainingCorrection)
+        {
+            if (!ComfortMath.IsFinite(dt) || dt <= 0) return current;
+            float step = Mathf.Min(Mathf.Max(0, speed) * dt,
                 Mathf.Max(0, remainingCorrection) * 0.25f);
             return Mathf.MoveTowards(current, Mathf.Min(current, target), step);
         }

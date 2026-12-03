@@ -27,7 +27,6 @@ namespace VRWebSwing
                 bool attached = motor.rope.Attached, grounded = motor.Grounded;
                 Vector3 anchor = motor.rope.Anchor;
                 float length = motor.rope.Length;
-                float targetLength = motor.rope.TargetLength;
                 int steps = Mathf.Clamp(tuning.predictionSteps, 4, 32);
                 float dt = Mathf.Clamp(tuning.horizon, 0.2f, 0.5f) / steps;
                 int casts = Mathf.Clamp(tuning.obstacleCasts, 0, 12);
@@ -58,7 +57,7 @@ namespace VRWebSwing
                     if (attached)
                     {
                         float remaining = Mathf.Max(0, settings.maxCorrection - correctionBudget);
-                        float nextLength = RopeMath.ReelLength(length, targetLength, settings, dt, remaining);
+                        float nextLength = motor.rope.NextReelLength(length, dt, remaining);
                         Vector3 pivot = position + Vector3.up * settings.pivotHeight;
                         Vector3 correction = RopeMath.Correction(pivot, anchor, nextLength);
                         if (correction.magnitude <= remaining)
