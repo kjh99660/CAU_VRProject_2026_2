@@ -1651,6 +1651,7 @@ GameObject:
   - component: {fileID: 949129258}
   - component: {fileID: 949129257}
   - component: {fileID: 949129256}
+  - component: {fileID: 2084199001}
   m_Layer: 0
   m_Name: Aim Valid MarkerR
   m_TagString: Untagged
@@ -1853,6 +1854,7 @@ GameObject:
   - component: {fileID: 1189804876}
   - component: {fileID: 1189804875}
   - component: {fileID: 1189804874}
+  - component: {fileID: 2084199002}
   m_Layer: 0
   m_Name: Aim Valid MarkerL
   m_TagString: Untagged
@@ -3772,6 +3774,38 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c500f2a52a5eb4a952658e1bf51e88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &2084199001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 949129255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b71a42089e3f4d45b6f2c71a9e841d03, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRWebSwing::VRWebSwing.AimMarkerDistanceScaler
+  nearDistance: 2
+  farDistance: 40
+  minScale: 0.22
+  maxScale: 0.8
+--- !u!114 &2084199002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189804873}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b71a42089e3f4d45b6f2c71a9e841d03, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRWebSwing::VRWebSwing.AimMarkerDistanceScaler
+  nearDistance: 2
+  farDistance: 40
+  minScale: 0.22
+  maxScale: 0.8
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
