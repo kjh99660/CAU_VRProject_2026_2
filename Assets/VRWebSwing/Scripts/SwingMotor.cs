@@ -54,10 +54,14 @@ namespace VRWebSwing
                         break;
                     case SwingCommandKind.Release: rope.Release(command.hand); break;
                     case SwingCommandKind.ManualReelStart:
-                        if (!Paused && course.State != CourseState.Complete && !input.IsVR && rope.Attached)
+                        if (!Paused && course.State != CourseState.Complete && rope.Attached &&
+                            (!command.ownerBoundInput || rope.Owner == command.hand))
                             rope.SetManualReelActive(true);
                         break;
-                    case SwingCommandKind.ManualReelStop: rope.SetManualReelActive(false); break;
+                    case SwingCommandKind.ManualReelStop:
+                        if (!command.ownerBoundInput || (rope.Attached && rope.Owner == command.hand))
+                            rope.SetManualReelActive(false);
+                        break;
                     case SwingCommandKind.Jump:
                         if (!Paused && Grounded) { Velocity = new Vector3(Velocity.x, settings.jumpSpeed, Velocity.z); Grounded = false; }
                         break;
